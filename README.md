@@ -240,3 +240,25 @@ Analyzes a password in memory and returns sanitized scoring, guesswork estimatio
 #### Privacy & Security Guarantees
 - Passwords and personal information are processed in memory only and are never logged, persisted to SQLite, or returned in responses.
 - Bound to `127.0.0.1:8000` with CORS restricted to `http://localhost:5173`.
+
+## Phase 5: React Security Dashboard
+
+### Features
+- Dark cybersecurity dashboard in `frontend/src/App.jsx` and `frontend/src/index.css`.
+- Accessible password input with show/hide toggle, empty-input validation, loading state, and automatic input clearing after analysis.
+- Strength overview (0–100 score, classification badge, progress bar, and `scoring_limited` warning).
+- Guessability estimate panel with model-based disclaimer.
+- 8 security-analysis cards (length, character diversity, common password, repetition, sequential patterns, keyboard patterns, dictionary words, and personal-info overlap).
+- Prioritized security recommendations and passphrase guidance.
+
+### Frontend Tests & Build
+- Run frontend tests:
+  ```powershell
+  cd frontend
+  npm test
+  ```
+- Run production build:
+  ```powershell
+  cd frontend
+  npm run build
+  ```
