@@ -1,5 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { analyzePassword } from "./services/analyzeApi";
+import {
+  clearAllHistory,
+  deleteHistoryRecord,
+  fetchHistory,
+} from "./services/historyApi";
 
 const CLASSIFICATION_META = {
   "VERY WEAK": { tone: "danger", label: "Very Weak — High risk of rapid guessing" },
@@ -24,6 +29,32 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
+  const [historyWarning, setHistoryWarning] = useState("");
+
+  const [history, setHistory] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState("");
+  const [historyNotice, setHistoryNotice] = useState("");
+  const [confirmClear, setConfirmClear] = useState(false);
+
+  async function loadHistory() {
+    setHistoryLoading(true);
+    setHistoryError("");
+    try {
+      const data = await fetchHistory();
+      setHistory(Array.isArray(data?.records) ? data.records : []);
+    } catch (err) {
+      setHistoryError(
+        err instanceof Error ? err.message : "Unable to load analysis history."
+      );
+    } finally {
+      setHistoryLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadHistory();
+  }, []);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -37,6 +68,7 @@ function App() {
     }
 
     setError("");
+    setHistoryWarning("");
     setResult(null);
     setLoading(true);
 
@@ -45,6 +77,13 @@ function App() {
       setResult(data);
       setPassword("");
       setShowPassword(false);
+      if (data.history_saved === false) {
+        setHistoryWarning(
+          "Analysis succeeded, but the aggregate history record could not be saved."
+        );
+      } else {
+        loadHistory();
+      }
     } catch (err) {
       setError(
         err instanceof Error
@@ -53,6 +92,35 @@ function App() {
       );
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleDeleteRecord(recordId) {
+    setHistoryError("");
+    setHistoryNotice("");
+    try {
+      await deleteHistoryRecord(recordId);
+      setHistory((prev) => prev.filter((item) => item.id !== recordId));
+      setHistoryNotice("History record deleted.");
+    } catch (err) {
+      setHistoryError(
+        err instanceof Error ? err.message : "Unable to delete history record."
+      );
+    }
+  }
+
+  async function handleClearAll() {
+    setHistoryError("");
+    setHistoryNotice("");
+    try {
+      await clearAllHistory();
+      setHistory([]);
+      setConfirmClear(false);
+      setHistoryNotice("All history records cleared.");
+    } catch (err) {
+      setHistoryError(
+        err instanceof Error ? err.message : "Unable to clear analysis history."
+      );
     }
   }
 
@@ -138,6 +206,12 @@ function App() {
           {error && (
             <div className="alert alert-danger" role="alert">
               {error}
+            </div>
+          )}
+
+          {historyWarning && (
+            <div className="alert alert-warning" role="status">
+              {historyWarning}
             </div>
           )}
         </section>
@@ -389,6 +463,103 @@ function App() {
             </div>
           </>
         )}
+
+        <section className="card history-card" aria-labelledby="history-heading">
+          <div className="history-header">
+            <div>
+              <h2 id="history-heading">Password Analysis History</h2>
+              <p className="muted-text">
+                Stores only aggregate metadata (up to 100 most recent records).
+                Passwords and personal info are never saved.
+              </p>
+            </div>
+            {history.length > 0 && (
+              <div className="history-actions">
+                {!confirmClear ? (
+                  <button
+                    type="button"
+                    className="danger-outline-btn"
+                    onClick={() => setConfirmClear(true)}
+                  >
+                    Clear All History
+                  </button>
+                ) : (
+                  <div className="confirm-group" role="group" aria-label="Confirm clear all history">
+                    <button
+                      type="button"
+                      className="danger-btn"
+                      onClick={handleClearAll}
+                    >
+                      Confirm Clear All
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary-btn"
+                      onClick={() => setConfirmClear(false)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {historyNotice && (
+            <div className="alert alert-success" role="status">
+              {historyNotice}
+            </div>
+          )}
+
+          {historyError && (
+            <div className="alert alert-danger" role="alert">
+              {historyError}
+            </div>
+          )}
+
+          {historyLoading ? (
+            <p className="muted-text">Loading analysis history...</p>
+          ) : history.length === 0 ? (
+            <p className="muted-text">No analysis history recorded yet.</p>
+          ) : (
+            <ul className="history-list">
+              {history.map((item) => {
+                const flags = [
+                  item.common_password_detected && "Common",
+                  item.repetition_detected && "Repetition",
+                  item.sequence_detected && "Sequence",
+                  item.keyboard_detected && "Keyboard",
+                  item.dictionary_detected && "Dictionary",
+                  item.scoring_limited && "Limited",
+                ].filter(Boolean);
+                return (
+                  <li key={item.id} className="history-item">
+                    <div className="history-main">
+                      <div className="history-top">
+                        <span className="history-score">
+                          Score: {item.score}/100 ({item.classification})
+                        </span>
+                        <span className="history-time">{item.created_at}</span>
+                      </div>
+                      <p className="history-meta">
+                        Length: {item.password_length} | Diversity: {item.diversity_count}/4
+                        {flags.length > 0 ? ` | Flags: ${flags.join(", ")}` : " | No flags"}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="secondary-btn"
+                      onClick={() => handleDeleteRecord(item.id)}
+                      aria-label={`Delete history record ${item.id}`}
+                    >
+                      Delete
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
       </main>
 
       <footer className="site-footer">

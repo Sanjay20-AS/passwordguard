@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException, status
 
 from app.analyzers.analysis_engine import analyze_password
+from app.database.history_repository import insert_history_record
 from app.schemas.analyze import AnalyzeRequest, AnalyzeResponse
 from app.services.scoring_service import calculate_score
 
@@ -21,6 +22,25 @@ def analyze_password_endpoint(payload: AnalyzeRequest) -> AnalyzeResponse:
             detail="Password analysis failed due to an internal error.",
         ) from None
 
+    history_saved = True
+    try:
+        insert_history_record(
+            {
+                "score": scored["score"],
+                "classification": scored["classification"],
+                "password_length": analysis["length"]["length"],
+                "diversity_count": analysis["character_diversity"]["diversity_count"],
+                "common_password_detected": analysis["common_password"]["detected"],
+                "repetition_detected": analysis["repetition"]["detected"],
+                "sequence_detected": analysis["sequence"]["detected"],
+                "keyboard_detected": analysis["keyboard_pattern"]["detected"],
+                "dictionary_detected": analysis["dictionary"]["detected"],
+                "scoring_limited": scored["scoring_limited"],
+            }
+        )
+    except Exception:
+        history_saved = False
+
     return AnalyzeResponse(
         score=scored["score"],
         classification=scored["classification"],
@@ -39,4 +59,5 @@ def analyze_password_endpoint(payload: AnalyzeRequest) -> AnalyzeResponse:
         estimate=scored["estimate"],
         recommendations=scored["recommendations"],
         passphrase_guidance=scored["passphrase_guidance"],
+        history_saved=history_saved,
     )

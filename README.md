@@ -262,3 +262,18 @@ Analyzes a password in memory and returns sanitized scoring, guesswork estimatio
   cd frontend
   npm run build
   ```
+
+## Phase 6: SQLite Aggregate Analysis History
+
+### Stored Metadata (Strict Allowlist)
+Stored locally in `data/passwordguard.db` (`analysis_history` table):
+- `id`, `created_at` (UTC ISO timestamp), `score`, `classification`, `password_length`, `diversity_count`, `common_password_detected`, `repetition_detected`, `sequence_detected`, `keyboard_detected`, `dictionary_detected`, `scoring_limited`.
+- **Never stored:** plaintext passwords, password hashes, fingerprints, personal information, raw request bodies, or `zxcvbn` tokens.
+
+### Retention Policy
+- Retains only the **100 most recent records** (`ORDER BY created_at DESC, id DESC`), pruned atomically in the same SQLite transaction as each insert.
+
+### History Endpoints
+- `GET /api/v1/history?limit=100`
+- `DELETE /api/v1/history/{record_id}`
+- `DELETE /api/v1/history`

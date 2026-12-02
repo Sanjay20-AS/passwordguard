@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.analyze import router as analyze_router
+from app.api.history import router as history_router
 from app.core.config import APP_NAME, CORS_ORIGINS
 from app.database.db import init_db
 
@@ -22,7 +23,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
     allow_credentials=False,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["*"],
 )
 
@@ -107,6 +108,7 @@ async def validation_exception_handler(
 
 
 app.include_router(analyze_router)
+app.include_router(history_router)
 
 
 @app.get("/api/v1/health")

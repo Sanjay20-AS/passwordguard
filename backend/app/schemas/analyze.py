@@ -32,3 +32,4 @@ class AnalyzeResponse(BaseModel):
     estimate: dict[str, Any]
     recommendations: list[dict[str, str]]
     passphrase_guidance: list[str]
+    history_saved: bool = True
