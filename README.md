@@ -170,3 +170,73 @@ Implemented in `backend/app/services/scoring_service.py` and `backend/app/servic
 
 ### Passphrase Guidance
 - Use several unrelated words, aim for at least 16 characters, avoid famous quotes or personal details, use a unique passphrase per account, and store it in a reputable password manager.
+
+## Phase 4: FastAPI Analysis Endpoint
+
+### `POST /api/v1/analyze`
+
+Analyzes a password in memory and returns sanitized scoring, guesswork estimation, detector findings, recommendations, and passphrase guidance.
+
+#### Validation Rules
+- `password`: required `string`, minimum length `1`, maximum length `256` (prevents resource abuse; never silently truncated).
+- `personal_info`: optional list of `string` values (maximum `10` items).
+- Validation errors (`422`) and internal errors (`500`) are sanitized and never echo submitted passwords or personal information.
+
+#### Example Request (Synthetic)
+```json
+{
+  "password": "SyntheticPassphrase!2026",
+  "personal_info": ["SyntheticUser"]
+}
+```
+
+#### Example Response Structure
+```json
+{
+  "score": 82,
+  "classification": "VERY STRONG",
+  "scoring_limited": false,
+  "score_components": {
+    "length": 30,
+    "guessability": 40,
+    "character_diversity": 10,
+    "baseline": 10
+  },
+  "penalties": {
+    "common_password": 0,
+    "repetition": 0,
+    "sequence": 0,
+    "keyboard_pattern": 0,
+    "dictionary": -8,
+    "personal_info": 0,
+    "total": -8
+  },
+  "length": { "category": "length", "source": "custom", "detected": false, "length": 24, "is_empty": false, "is_short": false },
+  "character_diversity": { "category": "character_diversity", "source": "custom", "detected": false, "diversity_count": 4 },
+  "common_password": { "category": "common_password", "source": "custom", "detected": false },
+  "repetition": { "category": "repetition", "source": "custom", "detected": false },
+  "sequence": { "category": "sequence", "source": "custom", "detected": false },
+  "keyboard_pattern": { "category": "keyboard_pattern", "source": "custom", "detected": false },
+  "dictionary": { "category": "dictionary", "source": "custom", "detected": true, "word_matches": 1 },
+  "personal_info": { "category": "personal_info", "source": "custom", "enabled": true, "detected": false, "match_count": 0 },
+  "zxcvbn": { "category": "zxcvbn", "source": "zxcvbn", "available": true, "detected": false, "zxcvbn_score": 4 },
+  "estimate": {
+    "available": true,
+    "guesses_log10": 10.5,
+    "estimated_guesswork_bits": 34.88,
+    "explanation": "This is a model-based estimate of guesswork derived from zxcvbn, not guaranteed Shannon entropy, actual cracking time, or a guarantee against attacks."
+  },
+  "recommendations": [
+    {
+      "priority": "medium",
+      "category": "dictionary",
+      "message": "Avoid relying on a single common word. Use several unrelated words or a longer unpredictable construction."
+    }
+  ],
+  "passphrase_guidance": ["..."]
+}
+```
+
+#### Privacy & Security Guarantees
+- Passwords and personal information are processed in memory only and are never logged, persisted to SQLite, or returned in responses.
+- Bound to `127.0.0.1:8000` with CORS restricted to `http://localhost:5173`.
