@@ -144,3 +144,29 @@ PasswordGuard uses a hybrid offline analysis engine in `backend/app/analyzers/an
 ### Privacy & Limitations
 - All analysis runs **100% offline in memory**; plaintext passwords, hashes, and personal info are never logged, stored, or returned in output.
 - Results are **heuristic** and do not guarantee real-world password security. Curated wordlists are intentionally compact and may not catch every uncommon word or regional keyboard layout.
+
+## Phase 3: Scoring, Guesswork Estimation & Recommendations
+
+Implemented in `backend/app/services/scoring_service.py` and `backend/app/services/recommendation_service.py`:
+
+### Scoring Formula (0–100, Heuristic)
+- **Length (max 30):** 0–7 chars: `0`, 8–11: `8`, 12–15: `16`, 16–19: `24`, 20+: `30`.
+- **Guessability via `zxcvbn` `guesses_log10` (max 50):** `<3`: `0`, `3..<5`: `10`, `5..<8`: `20`, `8..<10`: `30`, `10..<12`: `40`, `>=12`: `50`.
+- **Character diversity (max 10):** 0 classes: `0`, 1: `2`, 2: `5`, 3: `8`, 4: `10`.
+- **Baseline (max 10):** `10` for non-empty passwords; empty passwords always receive `0`.
+- **Weakness penalties:** Common password (`-30`), repetition (`-8`), sequence (`-8`), keyboard pattern (`-8`), dictionary word (`-8`), personal-information overlap (`-10`).
+- **Clamping & Fallback:** Clamped to `0–100`. If `zxcvbn` is unavailable or invalid, guessability points are `0`, `scoring_limited` is `true`, and the score is capped at `59`.
+
+### Classification Bands
+- `0–19`: `VERY WEAK`
+- `20–39`: `WEAK`
+- `40–59`: `MODERATE`
+- `60–79`: `STRONG`
+- `80–100`: `VERY STRONG`
+
+### Guesswork Estimation
+- Computed as `estimated_guesswork_bits = guesses_log10 * log2(10)`.
+- This is a model-based heuristic estimate of guesswork, not guaranteed Shannon entropy, actual cracking time, or an official standard.
+
+### Passphrase Guidance
+- Use several unrelated words, aim for at least 16 characters, avoid famous quotes or personal details, use a unique passphrase per account, and store it in a reputable password manager.
